@@ -1,0 +1,9 @@
+{
+  "_comment": "可选。仅当你需要通过学校 WebVPN 自动登录知网检索中文文献时填写。复制本文件为 data/cnki.json。",
+  "_notice": "该文件含明文密码，已列入 .gitignore，切勿提交到版本库。",
+
+  "username": "你的学号或工号",
+  "password": "你的统一身份认证密码",
+  "webvpn": "https://webvpn.你的学校域名.edu.cn/http/webvpnXXXXXXXXXXXX/",
+  "cnki_url": "https://webvpn.你的学校域名.edu.cn/https/webvpnXXXXXXXXXXXX/"
+}

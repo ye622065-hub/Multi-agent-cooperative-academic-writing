@@ -1,0 +1,16 @@
+# 核心依赖
+fastapi>=0.110
+uvicorn[standard]>=0.27
+httpx>=0.26
+python-multipart>=0.0.9
+python-docx>=1.1
+matplotlib>=3.8
+
+# 可选：知网 WebVPN 检索（tools/cnki_session.py）
+# 安装后还需执行：python -m playwright install msedge
+# playwright>=1.40
+
+# 可选：真实图像分析（tools/analyze_real2.py）
+# ultralytics>=8.3
+# opencv-python>=4.9
+# numpy>=1.26

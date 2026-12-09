@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PaperForge · AI 论文工厂</title>
+<link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">PF</div>
+    <div class="brand-text"><strong>PaperForge</strong><span>知笔 · AI 论文工厂</span></div>
+  </div>
+  <nav class="topnav">
+    <a href="#" class="active" data-nav="writer">AI 写作</a>
+    <a href="#" data-nav="reduce">降重 / 降AIGC</a>
+    <a href="#" data-nav="detect">AIGC 检测</a>
+    <a href="#" data-nav="outline">格式排版</a>
+    <a href="#" data-nav="ppt">AI PPT</a>
+    <a href="#" data-nav="plot">科研绘图</a>
+  </nav>
+  <div class="topright">
+    <button class="ghost" id="btnSettings">⚙ 模型设置</button>
+    <span class="status-dot" id="statusDot" title="检查中"></span>
+    <span class="hint" id="statusText">检查中…</span>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- 左侧栏 -->
+  <aside class="sidebar">
+    <div class="search-mini">
+      <input id="orderSearch" placeholder="订单结果查询 / 项目ID" />
+    </div>
+
+    <div class="menu-group">
+      <div class="menu-title">AI 写作</div>
+      <a class="menu-item active" data-doc="毕业初稿">📄 毕业初稿 <i>🔥</i></a>
+      <a class="menu-item" data-doc="开题报告">📑 开题报告 <i>🔥</i></a>
+      <a class="menu-item" data-doc="课程文章">📚 课程文章 <i>🔥</i></a>
+      <a class="menu-item" data-doc="文献综述">📖 文献综述 <i>🔥</i></a>
+      <a class="menu-item" data-doc="期刊文稿">📰 期刊文稿 <i>🔥</i></a>
+      <a class="menu-item" data-doc="任务书">📋 任务书 <i>🔥</i></a>
+    </div>
+
+    <div class="menu-group">
+      <div class="menu-title">查重降重</div>
+      <a class="menu-item" data-tool="detect">🔍 AIGC 检测免费 <i>🔥</i></a>
+      <a class="menu-item" data-tool="reduce">↘ 降重 / 降AIGC <i>🔥</i></a>
+    </div>
+
+    <div class="menu-group">
+      <div class="menu-title">AI 工具</div>
+      <a class="menu-item" data-tool="format">🗂 格式排版</a>
+      <a class="menu-item" data-doc="实践报告">🧾 实践报告</a>
+      <a class="menu-item" data-tool="survey">📝 问卷设计</a>
+      <a class="menu-item" data-tool="ppt">📊 AI PPT</a>
+      <a class="menu-item" data-tool="data">📈 数据分析</a>
+      <a class="menu-item" data-tool="plot">🧬 科研绘图</a>
+    </div>
+
+    <div class="menu-group">
+      <div class="menu-title">我的项目</div>
+      <div id="projectList" class="project-list"></div>
+    </div>
+  </aside>
+
+  <!-- 主区 -->
+  <main class="main">
+    <!-- 步骤条 -->
+    <div class="steps">
+      <div class="step" data-step="1"><span>1</span>主题设置</div>
+      <div class="step" data-step="2"><span>2</span>确定参考文献</div>
+      <div class="step" data-step="3"><span>3</span>确认文章提纲</div>
+      <div class="step" data-step="4"><span>4</span>浏览与下载</div>
+    </div>
+
+    <!-- STEP 1 -->
+    <section class="panel active" id="step1">
+      <h1 class="page-title">输入完整的文章标题，获得更好的生成效果</h1>
+      <p class="page-sub">四步生成全篇原创文章：智能选题 · 真实文献 · 图表公式 · 自动排版</p>
+
+      <div class="card">
+        <label class="field-label">文章标题 <em>*</em></label>
+        <input id="fTitle" class="input big" placeholder="请输入完整标题（2-50 字）" maxlength="60" />
+
+        <label class="field-label mt">资料 / 研究内容（AI 投喂）
+          <span class="note">可选，但投喂越详细生成越精准</span>
+        </label>
+        <textarea id="fMaterial" class="textarea" rows="5"
+          placeholder="建议输入相关研究思路，方便 AI 更加准确了解你的需求，如关键词、核心思路、观点、研究内容、研究方法、案例、问卷、数据参考的辅助材料。"></textarea>
+
+        <label class="field-label mt">上传开题报告
+          <span class="note">仅支持 docx / doc 格式，也可拖拽</span>
+        </label>
+        <div class="dropzone" id="dropzone">
+          <div class="dz-icon">⬆</div>
+          <div class="dz-main">点击或拖拽上传文件</div>
+          <div class="dz-sub">已有文件时，系统将参考其内容生成更贴合的大纲与全文</div>
+          <input type="file" id="fileInput" accept=".doc,.docx,.txt,.md,.pdf" hidden />
+        </div>
+        <div id="uploadList" class="upload-list"></div>
+
+        <div class="grid2 mt">
+          <div>
+            <label class="field-label">语言 <em>*</em></label>
+            <div class="seg" id="segLang">
+              <button class="on" data-v="中文">中文</button>
+              <button data-v="英文">英文</button>
+            </div>
+          </div>
+          <div>
+            <label class="field-label">学历 <em>*</em></label>
+            <div class="seg" id="segDegree">
+              <button data-v="专科">专科</button>
+              <button class="on" data-v="本科">本科</button>
+              <button data-v="硕士">硕士</button>
+              <button data-v="博士">博士</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt">
+          <label class="field-label">字数 <em>*</em></label>
+          <div class="seg wide" id="segWords">
+            <button data-v="5000">5000 字 左右</button>
+            <button class="on" data-v="10000">10000 字 左右</button>
+            <button data-v="15000">15000 字 左右</button>
+            <button data-v="20000">20000 字 左右</button>
+            <button data-v="30000">30000 字 左右</button>
+          </div>
+        </div>
+
+        <div class="grid2 mt">
+          <div>
+            <label class="field-label">图表 / 公式 / 代码 <em>*</em></label>
+            <div class="seg" id="segChart">
+              <button class="on" data-v="1">图表 / 公式 / 代码</button>
+              <button data-v="0">不需要</button>
+            </div>
+          </div>
+          <div>
+            <label class="field-label">格式模板（学校排版）</label>
+            <input id="fTemplate" class="input" placeholder="输入搜索学校名称，如：通用 / 理工 / 经管 / 法学" />
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="btn primary lg" id="btnCreate">下一步：选定参考文献 →</button>
+          <span class="tip" id="createTip"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 2 -->
+    <section class="panel" id="step2">
+      <h1 class="page-title">添加参考文献，让文章有据可依</h1>
+      <p class="page-sub">自定义粘贴或推荐选入，系统自动识别整理，可在下方就地确认</p>
+
+      <div class="card tight">
+        <div class="row-between">
+          <div class="title-chip"><span class="ic">📄</span>
+            <div><div class="mini">文章标题</div><strong id="pTitle2">—</strong></div>
+          </div>
+          <button class="btn ghost sm" id="btnEditTitle">✏ 修改</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span class="bars">≡</span> 选择文献添加方式</div>
+        <div class="mode-grid">
+          <div class="mode-card" id="modeCustom">
+            <div class="mode-ic">📋</div>
+            <div>
+              <strong>自定义文献</strong>
+              <p>粘贴并解析已有参考文献</p>
+            </div>
+          </div>
+          <div class="mode-card on" id="modeRecommend">
+            <div class="mode-ic">💙</div>
+            <div>
+              <strong>推荐文献</strong>
+              <p>搜索并选择系统推荐文献</p>
+            </div>
+            <span class="chk">✓ 已选择</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 推荐文献 -->
+      <div class="card" id="recPanel">
+        <div class="card-head space">
+          <div class="head-left"><span class="heart">♥</span>
+            <div><strong>推荐文献</strong>
+              <div class="mini">AI 按标题匹配的真实可查文献，点击「添加」即选入清单</div>
+            </div>
+          </div>
+          <div class="head-right">
+            <span class="count" id="recCount">共 0 篇 · 可滚动</span>
+            <button class="btn ghost sm" id="btnAddEn">＋ 追加英文</button>
+            <button class="btn ghost sm" id="btnCollapse">⌄ 收起搜索</button>
+          </div>
+        </div>
+        <div class="search-row">
+          <input id="qRef" class="input" placeholder="按标题关键词检索真实文献（OpenAlex + Crossref）" />
+          <div class="seg sm" id="segRefLang">
+            <button data-v="zh">中文</button>
+            <button data-v="en" class="on">English</button>
+            <button data-v="both">全部</button>
+          </div>
+          <button class="btn primary" id="btnSearchRef">🔍 搜索</button>
+        </div>
+        <div id="refResults" class="ref-list"></div>
+      </div>
+
+      <!-- 自定义文献 -->
+      <div class="card hidden" id="customPanel">
+        <div class="card-head space">
+          <span>自定义文献</span>
+          <div class="prompt-tabs" style="margin:0">
+            <button class="on" id="tabPaste">粘贴题录</button>
+            <button id="tabCnki">从知网/馆藏导入</button>
+          </div>
+        </div>
+        <div id="pasteBox">
+          <textarea id="pasteRefs" class="textarea" rows="6"
+            placeholder="每行一条，例如：&#10;[1] 张三. 数字化转型对企业绩效的影响[J]. 管理世界, 2023(4): 55-70.&#10;[2] 李四. 组织韧性研究[D]. 北京: 北京大学, 2022."></textarea>
+          <div class="actions">
+            <button class="btn primary" id="btnPasteRefs">解析并加入</button>
+            <button class="btn ghost" id="btnManualRef">手动填写一条</button>
+          </div>
+        </div>
+        <div id="cnkiBox" class="hidden">
+          <p class="mini" style="margin:0 0 8px">
+            用法：在知网检索后，直接框选结果列表复制，粘贴到下面即可。
+            支持「题名 作者 来源 时间 类型」表格行、GB/T 7714 题录、纯题名三种格式。
+          </p>
+          <textarea id="cnkiText" class="textarea" rows="8"
+            placeholder="1&#9;基于多模态的学生课堂行为理解与交互式学情分析&#9;李佳楠;王自飞&#9;计算机科学&#9;2026-12-02&#9;期刊&#10;2&#9;面向课堂的多目标学生表情检测技术研究&#9;林帅男&#9;吉林师范大学&#9;2025-06-01&#9;硕士"></textarea>
+          <div class="actions">
+            <button class="btn primary" id="btnImportCnki">解析并入库</button>
+            <span class="tip" id="cnkiTip"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head space">
+          <span>已选文献清单 <b id="selCount">0</b> 篇</span>
+          <button class="btn ghost sm" id="btnClearSel">清空</button>
+        </div>
+        <div id="selectedRefs" class="ref-list compact"></div>
+      </div>
+
+      <div class="actions end">
+        <button class="btn ghost" id="btnBack1">← 上一步</button>
+        <button class="btn primary lg" id="btnToOutline">下一步：生成大纲 →</button>
+      </div>
+    </section>
+
+    <!-- STEP 3 -->
+    <section class="panel" id="step3">
+      <h1 class="page-title">创建文章的大纲</h1>
+      <p class="page-sub">大纲可手动编辑，每个章节可微调字数（100–2000 字），点亮右侧图标选择图表 / 公式 / 代码</p>
+
+      <div class="card tight">
+        <div class="title-chip"><span class="ic">📄</span>
+          <div><div class="mini">文章标题</div><strong id="pTitle3">—</strong></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span class="ic-blue">⚡</span> 选择大纲的生成方式
+          <span class="mini">两种方式生成后均可继续编辑，付款前支持随时调整</span>
+        </div>
+        <div class="mode-grid">
+          <div class="mode-card" id="modeOwnOutline">
+            <div class="mode-ic blue">📝</div>
+            <div>
+              <strong>自定义大纲</strong>
+              <p>已有自己的提纲？直接粘贴进来，系统自动梳理章节层级结构，识别章 / 节 / 小节并转为可编辑大纲。</p>
+              <span class="link">粘贴心仪提纲 →</span>
+            </div>
+          </div>
+          <div class="mode-card on" id="modeAiOutline">
+            <div class="mode-ic green">✳</div>
+            <div>
+              <strong>AI 推荐大纲</strong>
+              <p>没有大纲？基于已录入的标题、研究思路、开题报告与参考文献，一键生成结构完整的文章提纲。</p>
+              <span class="link" id="lnkGenOutline">智能生成大纲 →</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card hidden" id="ownOutlineBox">
+        <textarea id="ownOutline" class="textarea" rows="8" placeholder="粘贴你的提纲，一行一个标题，如：&#10;一、绪论&#10;（一）研究背景&#10;（二）研究意义"></textarea>
+        <div class="actions"><button class="btn primary" id="btnParseOutline">解析为大纲</button></div>
+      </div>
+
+      <div class="card" id="outlineCard">
+        <div class="card-head space">
+          <span>章节大纲</span>
+          <div>
+            <button class="btn ghost sm" id="btnAddNode">＋ 添加章节</button>
+            <button class="btn ghost sm" id="btnRegenOutline">↻ 重新生成</button>
+          </div>
+        </div>
+        <div id="outlineList" class="outline-list"></div>
+        <div class="mini right" id="outlineSum"></div>
+      </div>
+
+      <div class="hintline">ⓘ 未付款前支持大纲调整；全文生成后提纲不可再在线修改</div>
+
+      <div class="actions end">
+        <button class="btn ghost" id="btnBack2">← 上一步</button>
+        <button class="btn primary lg" id="btnToPreview">下一步：预览与下载 →</button>
+      </div>
+    </section>
+
+    <!-- STEP 4 -->
+    <section class="panel" id="step4">
+      <h1 class="page-title">全文生成与交付</h1>
+      <p class="page-sub">多智能体分工：选题分析 → 文献检索 → 真实数据 → 大纲设计 → 逐节写作 → 图表公式 → 审稿返修 → 润色汇总</p>
+
+      <!-- 智能体分工看板 -->
+      <div class="card">
+        <div class="card-head space">
+          <span>智能体分工看板</span>
+          <div>
+            <button class="btn ghost sm" id="btnShowPrompts">查看生成的提示词</button>
+            <span class="badge" id="pipeBadge">待启动</span>
+          </div>
+        </div>
+        <div class="agent-grid" id="agentGrid"></div>
+        <div class="gen-log" id="pipeLog" style="margin-top:12px">流水线尚未启动</div>
+      </div>
+
+      <div class="card">
+        <div class="card-head space">
+          <span>生成控制台</span>
+          <span class="badge" id="engineBadge">—</span>
+        </div>
+        <div class="gen-bar">
+          <button class="btn primary" id="btnPipeline">▶ 启动多智能体流水线</button>
+          <button class="btn ghost" id="btnRewriteGen">▶ 逐节生成（旧）</button>
+          <button class="btn ghost" id="btnStop">■ 停止</button>
+          <div class="progress"><div class="bar" id="genBar"></div></div>
+          <span class="pct" id="genPct">0%</span>
+        </div>
+        <div id="genLog" class="gen-log"></div>
+      </div>
+
+      <div class="grid-2-1">
+        <div class="card">
+          <div class="card-head space">
+            <span>正文预览</span>
+            <div>
+              <button class="btn ghost sm" id="btnReport">🧪 结构体检</button>
+              <button class="btn primary sm" id="btnExport">⬇ 导出 Word</button>
+            </div>
+          </div>
+          <div id="docPreview" class="doc-preview"></div>
+        </div>
+        <div class="card">
+          <div class="card-head">质量面板</div>
+          <div id="qualityPanel" class="quality">
+            <div class="empty">生成后可查看字数、引用、AIGC 倾向等指标</div>
+          </div>
+          <div id="promptPanel" class="hidden">
+            <div class="card-head" style="margin-top:14px">各角色实际收到的提示词</div>
+            <div class="prompt-tabs" id="promptTabs"></div>
+            <div class="prompt-box" id="promptBox">点击上方标签查看</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="actions end">
+        <button class="btn ghost" id="btnBack3">← 上一步</button>
+        <a class="btn primary lg" id="btnDownload" style="display:none">⬇ 下载 Word</a>
+      </div>
+    </section>
+
+    <!-- 工具页 -->
+    <section class="panel" id="toolReduce">
+      <h1 class="page-title">降重 / 降 AIGC</h1>
+      <p class="page-sub">保留原意与引用编号，重构句式；支持强度调节与重合度预估</p>
+      <div class="card">
+        <textarea id="rwIn" class="textarea" rows="10" placeholder="粘贴需要降重的段落…"></textarea>
+        <div class="row-gap">
+          <label>强度 <input type="range" id="rwStrength" min="0.3" max="0.95" step="0.05" value="0.6" />
+            <b id="rwStrengthV">0.60</b></label>
+          <label>模式
+            <select id="rwMode">
+              <option>降重</option><option>降AIGC</option><option>学术润色</option>
+            </select>
+          </label>
+          <button class="btn primary" id="btnRewrite">开始改写</button>
+        </div>
+        <div class="stats" id="rwStats"></div>
+        <textarea id="rwOut" class="textarea" rows="10" placeholder="改写结果"></textarea>
+      </div>
+    </section>
+
+    <section class="panel" id="toolDetect">
+      <h1 class="page-title">AIGC 检测</h1>
+      <p class="page-sub">启发式特征分析：套话密度、句长均匀度、词汇丰富度、段落整齐度</p>
+      <div class="card">
+        <textarea id="dtIn" class="textarea" rows="10" placeholder="粘贴待检测文本（≥40 字）"></textarea>
+        <div class="actions"><button class="btn primary" id="btnDetect">开始检测</button></div>
+        <div id="dtResult"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="toolMisc">
+      <h1 class="page-title" id="miscTitle">工具</h1>
+      <div class="card"><p class="muted" id="miscBody">该模块已预留接口位置。</p></div>
+    </section>
+  </main>
+
+  <!-- 右侧栏 -->
+  <aside class="rightbar">
+    <div class="rcard">
+      <div class="rcard-head"><span class="ic-arrow">→</span> 生成流程</div>
+      <ol class="flow" id="flowList">
+        <li class="done"><b>1</b><div><strong>主题设置</strong><span>文章标题、学历、字数、格式模板与知识投喂</span></div></li>
+        <li class="cur"><b>2</b><div><strong>确定参考文献</strong><span>自定义粘贴或推荐选入，中英结合更佳</span></div></li>
+        <li><b>3</b><div><strong>确认文章提纲</strong><span>编辑章节、点亮选择图表 / 公式 / 代码</span></div></li>
+        <li><b>4</b><div><strong>浏览与下载</strong><span>选择版本、付费解锁全文生成与下载</span></div></li>
+      </ol>
+    </div>
+
+    <div class="rcard blue">
+      <div class="rcard-head"><span class="ic-arrow">📘</span> 快速上手</div>
+      <p class="mini light">查看教程，了解功能用法与操作步骤</p>
+      <button class="btn white block" id="btnTutorial">查看使用教程 ↗</button>
+    </div>
+
+    <div class="rcard">
+      <div class="tabs" id="helpTabs">
+        <button class="on" data-t="0">功能介绍</button>
+        <button data-t="1">功能说明</button>
+        <button data-t="2">常见问题</button>
+      </div>
+      <div class="help-body" id="helpBody"></div>
+    </div>
+
+    <div class="rcard soft">
+      <div class="rcard-head">💬 联系在线客服</div>
+      <p class="mini">订单问题、定制需求、批量授权</p>
+    </div>
+  </aside>
+</div>
+
+<!-- 设置弹窗 -->
+<div class="modal hidden" id="modalSettings">
+  <div class="modal-box">
+    <div class="modal-head">模型与数据源设置 <button class="x" id="btnCloseSettings">✕</button></div>
+    <div class="modal-body">
+      <label class="field-label">API Base URL（OpenAI 兼容）</label>
+      <input class="input" id="cfgBase" placeholder="https://api.deepseek.com/v1" />
+      <label class="field-label mt">API Key</label>
+      <input class="input" id="cfgKey" type="password" placeholder="sk-..." />
+      <label class="field-label mt">模型名称</label>
+      <input class="input" id="cfgModel" placeholder="deepseek-chat" />
+      <label class="field-label mt">OpenAlex mailto（进入快速池，可选）</label>
+      <input class="input" id="cfgMail" placeholder="you@example.com" />
+      <p class="mini mt2">未配置 Key 时，系统使用内置离线学术撰写引擎，全流程依旧可用；配置后生成质量显著提升。</p>
+      <div class="actions"><button class="btn primary" id="btnSaveCfg">保存</button>
+        <span class="tip" id="cfgTip"></span></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="/js/app.js"></script>
+</body>
+</html>

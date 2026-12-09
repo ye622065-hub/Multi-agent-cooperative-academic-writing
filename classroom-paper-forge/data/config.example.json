@@ -1,0 +1,21 @@
+{
+  "_comment": "复制本文件为 data/config.json 后修改。所有字段都可以用环境变量覆盖，环境变量优先级最高。",
+  "_env_hint": "LLM_BASE_URL / LLM_API_KEY / LLM_MODEL / OPENALEX_MAILTO / CROSSREF_MAILTO",
+
+  "llm_base_url": "",
+  "llm_api_key": "",
+  "llm_model": "deepseek-chat",
+  "llm_timeout": 120,
+
+  "openalex_mailto": "",
+  "crossref_mailto": "",
+  "sources_enabled": {
+    "openalex": true,
+    "crossref": true,
+    "semantic": false
+  },
+  "semantic_api_key": "",
+
+  "default_ref_count": 30,
+  "free_quota": 3
+}
