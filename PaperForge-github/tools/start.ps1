@@ -30,7 +30,7 @@ if ($LASTEXITCODE -ne 0) {
                        "https://mirrors.aliyun.com/pypi/simple/",
                        "https://pypi.org/simple")) {
         Write-Host "      尝试镜像：$idx"
-        & python -m pip install -q -r requirements.txt -i $idx
+        & python -m pip install -r requirements.txt -i $idx
         if ($LASTEXITCODE -eq 0) { $ok = $true; break }
     }
     if (-not $ok) {
