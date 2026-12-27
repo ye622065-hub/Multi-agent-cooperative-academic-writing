@@ -38,6 +38,15 @@ async def _no_cache_static(request, call_next):
     if p == "/" or p.endswith((".html", ".js", ".css")):
         resp.headers["Cache-Control"] = "no-store"
     return resp
+
+
+@app.exception_handler(Exception)
+async def _unhandled_exception(request: Request, exc: Exception):
+    """未捕获异常也以 JSON 返回，前端能看到具体原因（同时打印堆栈到日志）。"""
+    import traceback
+    traceback.print_exc()
+    return JSONResponse(status_code=500,
+                        content={"detail": f"内部错误：{type(exc).__name__}: {exc}"})
 UPLOAD_DIR = DATA_DIR / "uploads"
 UPLOAD_DIR.mkdir(exist_ok=True)
 
@@ -74,11 +83,18 @@ def post_config(patch: dict = Body(...)):
 
 @app.get("/api/health")
 def health():
+    missing = []
+    for mod in ("pandas", "pptx", "docx", "matplotlib"):
+        try:
+            __import__(mod)
+        except Exception:
+            missing.append(mod)
     return ok({
         "llm": llm_ready(),
         "db": db.DB_PATH.exists(),
         "fonts": bool(charts._CJK),
         "cjk_font": charts._CJK,
+        "missing_deps": missing,
     })
 
 
