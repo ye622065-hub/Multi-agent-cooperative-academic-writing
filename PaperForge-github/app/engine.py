@@ -12,7 +12,7 @@ from __future__ import annotations
 import random
 import re
 
-from . import charts, cs_paper, datasource, docprofiles, llm, scholar
+from . import charts, cs_paper, datasource, docprofiles, generic_text, llm, packs, scholar
 from .config import DEGREE_PROFILES, llm_ready
 
 SYS_WRITER = (
@@ -213,10 +213,11 @@ def gen_outline(project: dict, refs: list[dict], datasets: list | None = None) -
             n["status"] = "pending"
         return base
 
-    fallback = lambda: offline_outline(
+    fallback = (lambda: offline_outline(
         project.get("title", ""), project.get("degree", "本科"), prof["sections"],
         project.get("material", ""), target,
-    )
+    )) if packs.econ_topic(project) else (
+        lambda: generic_text.outline(project.get("degree", "本科"), prof["sections"], target))
     msgs = [
         {"role": "system", "content": SYS_OUTLINE},
         {"role": "user", "content": _ctx(project, refs, datasets) + "\n\n请设计大纲，严格输出 JSON："
@@ -236,20 +237,32 @@ def gen_section(project: dict, refs: list[dict], heading: str, need_words: int,
                 used: set[str] | None = None,
                 datasets: list | None = None) -> str:
     cs = is_cs(project)
-    if cs:
+    pack = packs.pack_of(project)
+
+    def _generic():
+        return generic_text.paragraph(
+            project.get("title", ""), heading, need_words, refs,
+            random.Random(hash(heading) & 0xFFFF), level, used,
+            has_children=bool(child_headings), children=child_headings,
+            datasets=datasets,
+        )
+
+    if cs and pack == "classroom":
         fallback = lambda: cs_paper.cs_paragraph(
             heading, need_words, random.Random(hash(heading) & 0xFFFF), datasets, used, refs,
             level=level, children=child_headings,
         )
-        if not _ready():
-            return fallback()
-    else:
+    elif pack == "econ":
         fallback = lambda: llm.offline_paragraph(
             project.get("title", ""), heading, need_words, refs,
             random.Random(hash(heading) & 0xFFFF), level, used,
             has_children=bool(child_headings), children=child_headings,
             datasets=datasets,
         )
+    else:
+        fallback = _generic
+    if not _ready():
+        return fallback()
 
     ref_count = max(1, min(len(refs), 20))
     data_hint = _data_hint(datasets)

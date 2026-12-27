@@ -321,29 +321,47 @@ def _topic_terms(title: str, material: str = "", n: int = 8) -> list[str]:
 
 # 中文术语 → 英文检索词，仅用于召回，不参与成稿
 _EN_MAP = {
-    "多模态": "multimodal", "课堂": "classroom", "行为": "behaviour",
-    "识别": "recognition", "表情": "facial expression", "检测": "detection",
-    "学生": "student", "教学": "teaching", "质量": "quality", "评估": "assessment",
-    "注意力": "attention", "目标": "object", "跟踪": "tracking",
-    "姿态": "head pose", "深度学习": "deep learning", "轻量": "lightweight",
-    "视频": "video", "图像": "image", "边缘": "edge computing",
-    "融合": "fusion", "情感": "affective", "参与": "engagement",
-    "课堂行为": "classroom behaviour", "学生行为": "student behaviour",
-    "课堂质量": "classroom quality", "抬头": "head pose",
-    "计算机视觉": "computer vision", "神经网络": "neural network",
+    # 通用学术
+    "研究": "research", "分析": "analysis", "方法": "method", "模型": "model",
+    "影响": "impact", "因素": "factor", "机制": "mechanism", "评价": "evaluation",
+    "评估": "assessment", "质量": "quality", "指标": "indicator", "数据": "data",
+    "调查": "survey", "问卷": "questionnaire", "实验": "experiment", "案例": "case",
+    "比较": "comparison", "发展": "development", "趋势": "trend", "变化": "change",
+    "关系": "relationship", "策略": "strategy", "路径": "path", "对策": "countermeasure",
+    # 教育 / 心理
+    "课堂": "classroom", "学生": "student", "教师": "teacher", "教学": "teaching",
+    "学习": "learning", "课程": "curriculum", "教育": "education", "成绩": "achievement",
+    "行为": "behaviour", "参与": "engagement", "情绪": "emotion", "情感": "affective",
+    "心理": "psychology", "认知": "cognition", "动机": "motivation", "注意力": "attention",
+    "态度": "attitude", "满意度": "satisfaction", "课堂行为": "classroom behaviour",
+    "学生行为": "student behaviour", "课堂质量": "classroom quality", "抬头": "head pose",
+    # 经济 / 管理
+    "经济": "economy", "企业": "firm", "管理": "management", "市场": "market",
+    "创新": "innovation", "金融": "finance", "投资": "investment", "消费": "consumption",
+    "就业": "employment", "政策": "policy", "产业": "industry", "贸易": "trade",
+    "绩效": "performance", "数字化转型": "digital transformation",
+    "乡村振兴": "rural revitalization", "电商": "e-commerce", "农业": "agriculture",
+    "农户": "farmer", "人口": "population", "城市": "city", "乡村": "rural",
+    # 社会 / 人文
+    "社会": "society", "文化": "culture", "历史": "history", "文学": "literature",
+    "语言": "language", "翻译": "translation", "传播": "communication", "媒体": "media",
+    "法律": "law", "伦理": "ethics", "哲学": "philosophy", "艺术": "art", "审美": "aesthetics",
+    "性别": "gender", "家庭": "family", "儿童": "children", "老年": "elderly",
+    # 医 / 生 / 环 / 化 / 物
+    "健康": "health", "医疗": "healthcare", "疾病": "disease", "临床": "clinical",
+    "护理": "nursing", "药物": "drug", "治疗": "treatment", "诊断": "diagnosis",
+    "生物": "biology", "生态": "ecology", "环境": "environment", "气候": "climate",
+    "能源": "energy", "碳": "carbon", "污染": "pollution", "土壤": "soil", "水": "water",
+    "化学": "chemistry", "材料": "materials", "物理": "physics", "力学": "mechanics",
+    "数学": "mathematics", "统计": "statistics", "概率": "probability",
+    # 计算机 / 视觉
+    "多模态": "multimodal", "识别": "recognition", "表情": "facial expression",
+    "检测": "detection", "目标": "object", "跟踪": "tracking", "姿态": "head pose",
+    "深度学习": "deep learning", "轻量": "lightweight", "视频": "video", "图像": "image",
+    "边缘": "edge computing", "融合": "fusion", "计算机视觉": "computer vision",
+    "神经网络": "neural network", "算法": "algorithm", "系统": "system",
+    "平台": "platform", "软件": "software", "文本": "text", "语音": "speech",
 }
-
-# 视觉/教育技术类课题的英文检索式模板（英文文献覆盖远好于中文）
-_EN_TEMPLATES = [
-    "classroom behaviour recognition deep learning",
-    "student engagement detection classroom video",
-    "multimodal learning analytics classroom",
-    "facial expression recognition classroom students",
-    "classroom quality assessment computer vision",
-    "lightweight object detection student tracking",
-    "head pose estimation classroom attention",
-    "teaching quality evaluation multimodal",
-]
 
 # 技术性词：判定一条文献是否属于技术类，用于过滤纯经验总结型文章
 _TECH_HINT = re.compile(
@@ -373,10 +391,10 @@ def build_queries(title: str, material: str = "", extra: list[str] | None = None
         qs.append(" ".join(en[:2]))
     if len(en) >= 3:
         qs.append(" ".join([en[0], en[1], en[2]]))
-    # 技术类课题追加专用英文检索式，补足中文库的稀疏
-    if _TECH_HINT.search(title + " " + material) or any(
-            t in _EN_MAP for t in terms if t in ("识别", "检测", "多模态", "深度学习")):
-        qs += _EN_TEMPLATES[:4]
+    # 通用补充：用已翻译出的术语加综述词，不绑定任何学科
+    if len(en) >= 2:
+        qs.append(" ".join(en[:2]) + " review")
+        qs.append(" ".join(en[:2]) + " survey")
     if extra:
         qs += [e for e in extra if e and e.isascii()][:2]
 

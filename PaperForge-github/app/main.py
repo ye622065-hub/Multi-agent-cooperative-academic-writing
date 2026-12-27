@@ -729,15 +729,35 @@ def _formula_key(heading: str) -> str:
         return "mca"
     if re.search(r"跟踪|关联|ID", heading):
         return "iou"
-    if re.search(r"评估|融合|指标|权重|质量", heading):
-        return "quality"
+    if re.search(r"问卷|量表|信度|Cronbach", heading, re.I):
+        return "cronbach"
+    if re.search(r"诊断|灵敏度|特异度|检出|患病", heading):
+        return "sens_spec"
+    if re.search(r"比值比|风险比|logit|odds", heading, re.I):
+        return "odds_ratio"
+    if re.search(r"种群|生态|增长模型|细菌|细胞|病毒", heading):
+        return "logistic_growth"
+    if re.search(r"生产函数|柯布", heading):
+        return "cobb_douglas"
+    if re.search(r"稀释|溶液|浓度|摩尔", heading):
+        return "dilution"
+    if re.search(r"牛顿|力学|加速度|受力", heading):
+        return "newton_second"
+    if re.search(r"均值|标准差|描述统计|离散|分布", heading):
+        return "mean_std"
+    if re.search(r"相关", heading):
+        return "corr"
+    if re.search(r"回归|效应|实证", heading):
+        return "baseline"
     if re.search(r"中介|机制", heading):
         return "mediation"
     if re.search(r"双重差分|政策|did", heading, re.I):
         return "did"
+    if re.search(r"评估|融合|指标|权重|质量", heading):
+        return "quality"
     if re.search(r"指数|测度", heading):
         return "index"
-    return "baseline"
+    return "mean_std"
 
 
 def _code_key(heading: str) -> str:
@@ -749,13 +769,19 @@ def _code_key(heading: str) -> str:
         return "mca_impl"
     if re.search(r"采集|预处理|数据|系统|实现|部署", heading):
         return "pipeline"
-    if re.search(r"描述|统计|样本", heading):
+    if re.search(r"列联|卡方|交叉表", heading):
+        return "chi2"
+    if re.search(r"检验|显著|差异", heading):
+        return "ttest"
+    if re.search(r"描述|统计|样本|均值|相关", heading):
         return "describe"
     if re.search(r"中介|机制", heading):
         return "mediate"
-    if re.search(r"稳健|检验", heading):
+    if re.search(r"稳健", heading):
         return "robust"
-    return "fe"
+    if re.search(r"回归", heading):
+        return "fe"
+    return "describe"
 
 
 @app.post("/api/sections/{sid}/regenerate")

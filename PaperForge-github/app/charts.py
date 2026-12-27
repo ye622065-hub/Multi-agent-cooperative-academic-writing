@@ -308,13 +308,85 @@ FORMULA_LIB = {
         "meaning": "θ 为头部俯仰角，θ0 为抬头阈值，c 为姿态估计置信度，τ 为置信度下限；仅当角度与置信度同时满足条件时该帧计入，避免低质量帧污染指标。",
     },
     "quality": {
-        "caption": "课堂质量指数的加权合成",
+        "caption": "综合质量指数的加权合成",
         "latex": r"Q=\sum_{k=1}^{K}w_{k}\cdot\frac{x_{k}-\min(x_{k})}{\max(x_{k})-\min(x_{k})},\quad \sum_{k=1}^{K}w_{k}=1",
-        "meaning": "x 为各子指标（抬头率、情绪积极占比、互动频次等），先作极差标准化再加权求和；权重由专家打分与熵权法结合确定，保证既反映教学经验又避免主观随意。",
+        "meaning": "x 为各子指标，先作极差标准化再加权求和；权重可按专家打分或熵权法确定，保证既反映专业经验又避免主观随意。",
+    },
+
+    # ---- 通用统计 / 跨学科常用公式
+    "mean_std": {
+        "caption": "样本均值与样本标准差",
+        "latex": r"\bar{x}=\frac{1}{n}\sum_{i=1}^{n}x_i,\qquad s=\sqrt{\frac{1}{n-1}\sum_{i=1}^{n}\left(x_i-\bar{x}\right)^2}",
+        "meaning": "x̄ 为 n 个观测的样本均值，s 为样本标准差（n−1 为无偏修正）；二者是最基础的集中趋势与离散程度度量。",
+    },
+    "corr": {
+        "caption": "Pearson 相关系数",
+        "latex": r"r=\frac{\sum_{i=1}^{n}\left(x_i-\bar{x}\right)\left(y_i-\bar{y}\right)}{\sqrt{\sum_{i=1}^{n}\left(x_i-\bar{x}\right)^2}\sqrt{\sum_{i=1}^{n}\left(y_i-\bar{y}\right)^2}}",
+        "meaning": "r 取值 −1～1，度量两变量的线性相关强度；对离群值敏感，必要时可用 Spearman 秩相关加以检验。",
+    },
+    "cronbach": {
+        "caption": "Cronbach's α 信度系数",
+        "latex": r"\alpha=\frac{k}{k-1}\left(1-\frac{\sum_{i=1}^{k}s_i^2}{s_X^2}\right)",
+        "meaning": "k 为题项数，s_i² 为第 i 项的方差，s_X² 为总分方差；α≥0.7 通常视为可接受。",
+    },
+    "sens_spec": {
+        "caption": "灵敏度与特异度",
+        "latex": r"\mathrm{Sens}=\frac{TP}{TP+FN},\qquad \mathrm{Spec}=\frac{TN}{TN+FP}",
+        "meaning": "TP/FN/TN/FP 分别为真阳性、假阴性、真阴性与假阳性；二者分别刻画漏检与误检的控制水平，阈值需结合具体场景选择。",
+    },
+    "odds_ratio": {
+        "caption": "比值比（OR）",
+        "latex": r"\mathrm{OR}=\frac{ad}{bc}",
+        "meaning": "以 2×2 列联表的四格频数 a、b、c、d 计算暴露与结局的关联强度；OR>1 表示暴露组结局发生风险更高。",
+    },
+    "cobb_douglas": {
+        "caption": "柯布—道格拉斯生产函数",
+        "latex": r"Y=A K^{\alpha} L^{\beta}",
+        "meaning": "Y 为产出，K 与 L 分别为资本与劳动投入，A 为技术水平，α、β 为产出弹性；α+β>1 表示规模报酬递增。",
+    },
+    "logistic_growth": {
+        "caption": "Logistic 增长模型",
+        "latex": r"\frac{dN}{dt}=rN\left(1-\frac{N}{K}\right),\qquad N(t)=\frac{K}{1+e^{-r\left(t-t_0\right)}}",
+        "meaning": "N 为种群（或个体数）规模，r 为内禀增长率，K 为环境容纳量；曲线先近似指数增长，后趋于饱和。",
+    },
+    "dilution": {
+        "caption": "溶液稀释公式",
+        "latex": r"C_1V_1=C_2V_2",
+        "meaning": "稀释前后溶质的物质的量不变：C₁、V₁ 为稀释前浓度与体积，C₂、V₂ 为稀释后浓度与体积。",
+    },
+    "newton_second": {
+        "caption": "牛顿第二定律",
+        "latex": r"\vec{F}=m\vec{a}",
+        "meaning": "物体所受合力 F 等于质量 m 与加速度 a 的乘积，方向与加速度方向相同。",
     },
 }
 
 CODE_LIB = {
+
+    "ttest": {
+        "caption": "两组均值差异 t 检验（SciPy）",
+        "lang": "python",
+        "code": """import numpy as np
+from scipy import stats
+
+def compare_two_groups(a, b):
+    t, p = stats.ttest_ind(a, b, equal_var=False)
+    return {"t": round(float(t), 3), "p": round(float(p), 4),
+            "mean_a": round(float(np.mean(a)), 3), "mean_b": round(float(np.mean(b)), 3)}
+""",
+    },
+    "chi2": {
+        "caption": "列联表卡方检验（SciPy）",
+        "lang": "python",
+        "code": """import pandas as pd
+from scipy.stats import chi2_contingency
+
+def test_association(df, col_a, col_b):
+    table = pd.crosstab(df[col_a], df[col_b])
+    chi2, p, dof, expected = chi2_contingency(table)
+    return {"chi2": round(float(chi2), 3), "p": round(float(p), 4), "dof": int(dof)}
+""",
+    },
     "describe": {
         "caption": "描述性统计与相关性检验（Python）",
         "lang": "python",
