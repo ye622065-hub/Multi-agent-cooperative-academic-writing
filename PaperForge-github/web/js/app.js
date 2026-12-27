@@ -6,6 +6,7 @@ const S = {
   references: [],
   searchResults: [],
   picks: new Set(),
+  pendingFiles: [],
   es: null,
   outlineExtra: {},
 };
@@ -165,6 +166,13 @@ async function createProject() {
     $('#btnCreate').disabled = true;
     const p = await api('/api/projects', { method: 'POST', body: payload });
     S.project = p;
+    S.pendingFiles = S.pendingFiles || [];
+    if (S.pendingFiles.length) {
+      const pend = S.pendingFiles.slice();
+      S.pendingFiles = [];
+      $('#uploadList').innerHTML = '';
+      for (const f of pend) await uploadFile(f);
+    }
     S.sections = [];
     S.references = [];
     S.picks = new Set();
@@ -184,7 +192,14 @@ async function createProject() {
 
 /* ---------------- upload ---------------- */
 async function uploadFile(file) {
-  if (!S.project) return toast('请先创建文章', true);
+  if (!S.project) {
+    S.pendingFiles = S.pendingFiles || [];
+    S.pendingFiles.push(file);
+    $('#uploadList').innerHTML +=
+      `<div class="up-item">📎 <b>${esc(file.name)}</b> <span>${(file.size / 1024).toFixed(0)} KB · 创建文章后自动解析</span></div>`;
+    toast('已添加，创建文章后自动解析');
+    return;
+  }
   const fd = new FormData();
   fd.append('file', file);
   try {
