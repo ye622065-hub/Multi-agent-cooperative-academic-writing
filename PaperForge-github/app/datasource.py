@@ -102,6 +102,19 @@ WB_INDICATORS = {
     "NE.GDI.TOTL.ZS": ("资本形成总额占 GDP 比重", "%"),
     "SP.URB.TOTL.IN.ZS": ("城镇人口占比", "%"),
     "SL.TLF.CACT.ZS": ("劳动参与率", "%"),
+    "SP.DYN.LE00.IN": ("出生时预期寿命", "岁"),
+    "SH.XPD.CHEX.GD.ZS": ("卫生支出占 GDP 比重", "%"),
+    "SH.DYN.MORT": ("5 岁以下儿童死亡率", "‰"),
+    "SP.DYN.TFRT.IN": ("总和生育率", "个/人"),
+    "EN.ATM.CO2E.PC": ("人均二氧化碳排放", "吨/人"),
+    "AG.LND.FRST.ZS": ("森林覆盖率", "%"),
+    "EG.FEC.RNEW.ZS": ("可再生能源消费占比", "%"),
+    "EG.ELC.ACCS.ZS": ("通电率", "%"),
+    "AG.LND.AGRI.ZS": ("农业用地占比", "%"),
+    "AG.YLD.CREL.KG": ("谷物单产", "kg/公顷"),
+    "SP.RUR.TOTL.ZS": ("农村人口占比", "%"),
+    "SP.POP.65UP.TO.ZS": ("65 岁以上人口占比", "%"),
+    "SP.POP.GROW": ("人口增长率", "%"),
 }
 
 
@@ -344,6 +357,28 @@ ROUTES = [
       ("WB", "TX.VAL.TECH.MF.ZS", ["CHN", "DEU", "JPN"]),
       ("IMF", "PCPIPCH", ["CHN", "USA"]),
       ("WB", "NV.IND.MANF.ZS", ["CHN", "USA"])]),
+    # ---- 健康 / 医疗 / 心理
+    (r"健康|医疗|疾病|卫生|护理|临床|心理|寿命|养老|老年",
+     [("WB", "SP.DYN.LE00.IN", ["CHN", "USA", "JPN", "GBR"]),
+      ("WB", "SH.XPD.CHEX.GD.ZS", ["CHN", "USA", "JPN", "DEU"]),
+      ("WB", "SH.DYN.MORT", ["CHN", "USA", "IND", "NGA"]),
+      ("WB", "SP.DYN.TFRT.IN", ["CHN", "USA", "IND"])]),
+    # ---- 环境 / 气候 / 能源
+    (r"气候|碳|环境|生态|森林|污染|清洁能源|可再生|能源",
+     [("WB", "EN.ATM.CO2E.PC", ["CHN", "USA", "IND", "JPN"]),
+      ("WB", "AG.LND.FRST.ZS", ["CHN", "USA", "BRA", "RUS"]),
+      ("WB", "EG.FEC.RNEW.ZS", ["CHN", "USA", "DEU", "BRA"]),
+      ("WB", "EG.ELC.ACCS.ZS", ["CHN", "USA", "IND", "NGA"])]),
+    # ---- 农业 / 粮食
+    (r"农业|农户|耕地|粮食|种植|养殖|作物",
+     [("WB", "AG.LND.AGRI.ZS", ["CHN", "USA", "IND", "BRA"]),
+      ("WB", "AG.YLD.CREL.KG", ["CHN", "USA", "IND"]),
+      ("WB", "SP.RUR.TOTL.ZS", ["CHN", "USA", "IND"])]),
+    # ---- 人口 / 城市化
+    (r"人口|老龄化|出生率|城市化|城镇化|家庭",
+     [("WB", "SP.POP.65UP.TO.ZS", ["CHN", "USA", "JPN", "DEU"]),
+      ("WB", "SP.POP.GROW", ["CHN", "USA", "IND"]),
+      ("WB", "SP.URB.TOTL.IN.ZS", ["CHN", "USA", "IND"])]),
 ]
 
 DEFAULT_ROUTE = [
@@ -360,7 +395,7 @@ def plan_for(title: str, material: str = "") -> list[tuple]:
     for pat, route in ROUTES:
         if _re.search(pat, text, _re.I):
             return route
-    return DEFAULT_ROUTE
+    return []
 
 
 def fetch(spec: tuple) -> DataSet:
@@ -380,6 +415,7 @@ def fetch(spec: tuple) -> DataSet:
 
 
 def fetch_all(title: str, material: str = "", limit: int = 4) -> list[DataSet]:
+    """按选题匹配到的数据源取数；匹配不到就返回空，不再拿默认的宏观指标硬凑。"""
     out: list[DataSet] = []
     for spec in plan_for(title, material):
         if len(out) >= limit:
@@ -387,9 +423,4 @@ def fetch_all(title: str, material: str = "", limit: int = 4) -> list[DataSet]:
         ds = fetch(spec)
         if ds.ok:
             out.append(ds)
-    if not out:
-        for spec in DEFAULT_ROUTE[:2]:
-            ds = fetch(spec)
-            if ds.ok:
-                out.append(ds)
     return out
