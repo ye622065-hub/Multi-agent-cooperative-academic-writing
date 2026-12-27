@@ -147,6 +147,17 @@ def offline_outline(title, degree="本科", sections=5, material="", total_words
     return outline
 
 
+def _as_int(v, default: int) -> int:
+    """模型返回的 words/level 可能是 "1200字" 之类，安全转 int。"""
+    try:
+        if isinstance(v, bool):
+            return default
+        m = re.search(r"-?\d+", str(v))
+        return int(m.group(0)) if m else default
+    except Exception:
+        return default
+
+
 def _clean_outline(outline, target: int) -> list[dict] | None:
     clean = []
     for n in outline or []:
@@ -154,9 +165,9 @@ def _clean_outline(outline, target: int) -> list[dict] | None:
             continue
         mats = n.get("materials") if isinstance(n.get("materials"), list) else []
         clean.append({
-            "level": 1 if int(n.get("level", 1)) == 1 else 2,
+            "level": 1 if _as_int(n.get("level", 1), 1) == 1 else 2,
             "heading": re.sub(r"^#+\s*", "", str(n["heading"]).strip()),
-            "words": max(150, min(int(n.get("words", 800) or 800), target)),
+            "words": max(150, min(_as_int(n.get("words", 800), 800) or 800, target)),
             "materials": [m for m in mats if m in ("data", "image", "formula", "code")][:2],
             "content": "", "status": "pending",
         })
@@ -196,12 +207,15 @@ def gen_outline(project: dict, refs: list[dict], datasets: list | None = None) -
                     f"words 之和约等于 {target}；materials 从 data/image/formula/code 中选 0-2 项。"
                 )},
             ]
-            data = llm.ask_json(msgs, lambda: {"outline": doc_base}, temperature=0.4)
-            refined = _clean_outline(data.get("outline") if isinstance(data, dict) else None, target)
-            if refined:
-                for n in refined:
-                    n["materials"] = plan_materials(n["heading"], n["level"])
-                return refined
+            try:
+                data = llm.ask_json(msgs, lambda: {"outline": doc_base}, temperature=0.4)
+                refined = _clean_outline(data.get("outline") if isinstance(data, dict) else None, target)
+                if refined:
+                    for n in refined:
+                        n["materials"] = plan_materials(n["heading"], n["level"])
+                    return refined
+            except Exception:
+                pass
         return doc_base
 
     # 计算机研发类：专用结构，不套用社科模板
@@ -225,9 +239,14 @@ def gen_outline(project: dict, refs: list[dict], datasets: list | None = None) -
          f"要求：一级标题 {prof['sections']} 个左右，可含二级标题；words 之和约等于 {target}；"
          "materials 从 data/image/formula/code 中选 0-2 项。"},
     ]
-    data = llm.ask_json(msgs, lambda: {"outline": fallback()}, temperature=0.5)
-    clean = _clean_outline(data.get("outline") if isinstance(data, dict) else None, target)
-    return clean or fallback()
+    try:
+        data = llm.ask_json(msgs, lambda: {"outline": fallback()}, temperature=0.5)
+        clean = _clean_outline(data.get("outline") if isinstance(data, dict) else None, target)
+        if clean:
+            return clean
+    except Exception:
+        pass
+    return fallback()
 
 
 # ------------------------------------------------------------------ 正文
