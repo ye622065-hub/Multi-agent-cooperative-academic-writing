@@ -1,4 +1,4 @@
-<#
+﻿<#
     PaperForge 启动脚本（供 开启.bat 调用）
     检查环境 → 启动服务 → 等待就绪 → 打开界面
     注意：知网检查以独立进程后台执行，不阻塞启动。
@@ -76,7 +76,15 @@ for ($i = 0; $i -lt 30; $i++) {
 if ($ready) {
     Write-Host "      服务就绪: http://127.0.0.1:8848"
 } else {
-    Write-Host "      [警告] 启动超时，请查看 data\server.err"
+    Write-Host "      [警告] 服务未在 20 秒内就绪，下面是 data\server.log 最后 30 行："
+    if (Test-Path $logOut) {
+        Get-Content $logOut -Tail 30 -ErrorAction SilentlyContinue |
+            ForEach-Object { Write-Host "      $_" }
+    }
+    Write-Host "      常见原因：依赖没装全、Python 版本过低（需 3.10+）、端口被占用。"
+    Write-Host "      请把上面这些行发出来以便定位；修好后重新运行 开启.bat。"
+    Read-Host "按回车退出"
+    exit 1
 }
 
 # ---------- 打开界面 ----------
