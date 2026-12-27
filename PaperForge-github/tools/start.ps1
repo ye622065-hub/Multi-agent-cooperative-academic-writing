@@ -1,4 +1,4 @@
-﻿<#
+<#
     PaperForge 启动脚本（供 开启.bat 调用）
     检查环境 → 启动服务 → 等待就绪 → 打开界面
     注意：知网检查以独立进程后台执行，不阻塞启动。
@@ -22,10 +22,23 @@ $pyver = (& python --version 2>&1) -replace "Python ", ""
 Write-Host "[1/4] Python $pyver"
 
 # ---------- 2. 依赖 ----------
-& python -c "import fastapi, uvicorn, httpx, docx, matplotlib" 2>$null
+& python -c "import fastapi, uvicorn, httpx, docx, matplotlib, pandas, pptx" 2>$null
 if ($LASTEXITCODE -ne 0) {
     Write-Host "[2/4] 缺少依赖，正在安装（首次较慢）"
-    & python -m pip install -q -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+    $ok = $false
+    foreach ($idx in @("https://pypi.tuna.tsinghua.edu.cn/simple",
+                       "https://mirrors.aliyun.com/pypi/simple/",
+                       "https://pypi.org/simple")) {
+        Write-Host "      尝试镜像：$idx"
+        & python -m pip install -q -r requirements.txt -i $idx
+        if ($LASTEXITCODE -eq 0) { $ok = $true; break }
+    }
+    if (-not $ok) {
+        Write-Host "      [错误] 依赖安装失败（多为网络/镜像不可达）。请手动执行："
+        Write-Host "      python -m pip install -r requirements.txt -i https://mirrors.aliyun.com/pypi/simple/"
+        Read-Host "按回车退出"
+        exit 1
+    }
 } else {
     Write-Host "[2/4] 依赖完整"
 }
