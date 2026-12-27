@@ -1,0 +1,19 @@
+name: rm-old-folder
+on:
+  push:
+    paths:
+      - '.github/workflows/rm-old.yml'
+permissions:
+  contents: write
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Delete old folder
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -r --ignore-unmatch classroom-paper-forge .github/workflows/rm-old.yml
+          git commit -m "chore: remove old classroom-paper-forge"
+          git push
