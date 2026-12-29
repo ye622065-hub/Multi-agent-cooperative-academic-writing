@@ -159,16 +159,23 @@ def table_from(ds: DataSet, tbl_no: int) -> dict | None:
 
 
 # ------------------------------------------------------------------ 计算机类专用图表
-def arch_diagram(project_id: str, fig_no: int) -> dict | None:
-    """系统三层架构图（边缘采集 / 云端分析 / 前端呈现）。"""
+def arch_diagram(project_id: str, fig_no: int, generic: bool = False) -> dict | None:
+    """系统三层架构图。generic=True 时用学科中立的 展示 / 业务 / 数据 分层。"""
     try:
         fig, ax = plt.subplots(figsize=(8.6, 4.4))
         ax.axis("off")
-        layers = [
-            ("前端呈现层", ["教师端报告", "指标看板", "建议清单"], "#eff6ff", "#1d4ed8"),
-            ("云端分析层", ["模型更新", "历史聚合", "质量评估", "建议引擎"], "#ecfdf5", "#059669"),
-            ("边缘采集层", ["视频取流", "目标检测", "跟踪关联", "姿态/表情"], "#fff7ed", "#d97706"),
-        ]
+        if generic:
+            layers = [
+                ("展示层", ["用户界面", "结果展示", "报告导出"], "#eff6ff", "#1d4ed8"),
+                ("业务层", ["任务调度", "数据处理", "模型计算", "结果评估"], "#ecfdf5", "#059669"),
+                ("数据层", ["数据接入", "数据预处理", "数据存储"], "#fff7ed", "#d97706"),
+            ]
+        else:
+            layers = [
+                ("前端呈现层", ["教师端报告", "指标看板", "建议清单"], "#eff6ff", "#1d4ed8"),
+                ("云端分析层", ["模型更新", "历史聚合", "质量评估", "建议引擎"], "#ecfdf5", "#059669"),
+                ("边缘采集层", ["视频取流", "目标检测", "跟踪关联", "姿态/表情"], "#fff7ed", "#d97706"),
+            ]
         ys = [3.05, 1.75, 0.45]
         for (name, items, bg, edge), y in zip(layers, ys):
             ax.add_patch(plt.Rectangle((0.03, y), 0.24, 0.92, facecolor=bg,
@@ -188,14 +195,19 @@ def arch_diagram(project_id: str, fig_no: int) -> dict | None:
         for y0, y1 in ((1.37, 1.75), (2.67, 3.05)):
             ax.annotate("", xy=(0.65, y1), xytext=(0.65, y0),
                         arrowprops=dict(arrowstyle="-|>", color="#64748b", lw=1.6), zorder=5)
-        ax.text(0.67, 1.56, "结构化指标上传", fontsize=8.5, color="#64748b", va="center")
-        ax.text(0.67, 2.86, "模型下发 / 报告拉取", fontsize=8.5, color="#64748b", va="center")
+        ax.text(0.67, 1.56, "数据上传" if generic else "结构化指标上传",
+                fontsize=8.5, color="#64748b", va="center")
+        ax.text(0.67, 2.86, "结果返回" if generic else "模型下发 / 报告拉取",
+                fontsize=8.5, color="#64748b", va="center")
         ax.set_xlim(0, 1)
         ax.set_ylim(0.3, 4.15)
         p = _save(fig, f"{project_id}_f{fig_no}")
         return {"no": fig_no, "path": p, "type": "arch",
-                "caption": f"图 {fig_no} 课堂质量评估系统总体架构",
-                "note": "注：边缘层完成实时推理，云端负责模型更新与历史分析，前端向教师呈现可读报告。",
+                "caption": (f"图 {fig_no} 系统总体架构" if generic
+                            else f"图 {fig_no} 课堂质量评估系统总体架构"),
+                "note": ("注：展示层面向用户，业务层完成核心处理与评估，数据层负责接入、预处理与存储。"
+                         if generic else
+                         "注：边缘层完成实时推理，云端负责模型更新与历史分析，前端向教师呈现可读报告。"),
                 "source": "本文设计"}
     except Exception:
         return None
@@ -568,6 +580,74 @@ class EdgePipeline:
                 time.sleep(self.interval - cost)   # 控频，避免占满 CPU""",
     },
 }
+
+
+def formula_key(heading: str, classroom: bool = True) -> str:
+    """按小节标题选择公式；classroom=False 时不会返回课堂/视觉专用公式。"""
+    if classroom:
+        if re.search(r"姿态|抬头", heading):
+            return "headpose"
+        if re.search(r"表情|损失|识别模型|训练", heading):
+            return "atfl"
+        if re.search(r"注意力|MCA|A2C2f|增强", heading, re.I):
+            return "mca"
+        if re.search(r"跟踪|关联|ID", heading):
+            return "iou"
+    if re.search(r"问卷|量表|信度|Cronbach", heading, re.I):
+        return "cronbach"
+    if re.search(r"诊断|灵敏度|特异度|检出|患病", heading):
+        return "sens_spec"
+    if re.search(r"比值比|风险比|logit|odds", heading, re.I):
+        return "odds_ratio"
+    if re.search(r"种群|生态|增长模型|细菌|细胞|病毒", heading):
+        return "logistic_growth"
+    if re.search(r"生产函数|柯布", heading):
+        return "cobb_douglas"
+    if re.search(r"稀释|溶液|浓度|摩尔", heading):
+        return "dilution"
+    if re.search(r"牛顿|力学|加速度|受力", heading):
+        return "newton_second"
+    if re.search(r"均值|标准差|描述统计|离散|分布", heading):
+        return "mean_std"
+    if re.search(r"相关(分析|性|系数|关系)", heading):
+        return "corr"
+    if re.search(r"回归|效应|实证", heading):
+        return "baseline"
+    if re.search(r"中介|机制", heading):
+        return "mediation"
+    if re.search(r"双重差分|政策|did", heading, re.I):
+        return "did"
+    if re.search(r"评估|融合|指标|权重|质量", heading):
+        return "quality"
+    if re.search(r"指数|测度", heading):
+        return "index"
+    return ""
+
+
+def code_key(heading: str, classroom: bool = True) -> str:
+    """按小节标题选择代码；classroom=False 时不会返回课堂/视觉专用代码。"""
+    if classroom:
+        if re.search(r"姿态|抬头", heading):
+            return "headpose_impl"
+        if re.search(r"表情|识别模型|训练", heading):
+            return "atfl_impl"
+        if re.search(r"注意力|MCA|增强", heading, re.I):
+            return "mca_impl"
+        if re.search(r"采集|预处理|数据|系统|实现|部署", heading):
+            return "pipeline"
+    if re.search(r"列联|卡方|交叉表", heading):
+        return "chi2"
+    if re.search(r"检验|显著|差异", heading):
+        return "ttest"
+    if re.search(r"描述|统计|样本|均值|相关", heading):
+        return "describe"
+    if re.search(r"中介|机制", heading):
+        return "mediate"
+    if re.search(r"稳健", heading):
+        return "robust"
+    if re.search(r"回归", heading):
+        return "fe"
+    return ""
 
 
 def pick_formula(keys: list[str]) -> dict | None:

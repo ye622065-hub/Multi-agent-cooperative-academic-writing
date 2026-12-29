@@ -109,7 +109,7 @@ def _task_prompt(brief: dict, nodes: list[dict], refs: list[dict]) -> str:
     return f"""你是一篇{brief['degree']}毕业论文的章节撰稿代理，独立负责以下章节。
 
 【论文题目】{brief['title']}
-【学科与范式】{brief['discipline']} / {brief['paradigm']}（工程研发类，不写社科回归）
+【学科与范式】{brief['discipline']} / {brief['paradigm']}{'（工程研发类，不写社科回归）' if brief['paradigm'] == 'engineering' else '（按学科规范写作，论证要有依据）'}
 【全文目标字数】{brief['words']}
 【课题背景】{brief['material_hint'] or '（见题目）'}
 

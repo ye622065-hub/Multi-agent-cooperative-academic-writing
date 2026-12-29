@@ -21,7 +21,7 @@ from fastapi import Body, FastAPI, File, Form, HTTPException, Request, UploadFil
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import agents, charts, datasource, db, docprofiles, engine, exporter, llm, orchestrator, pipeline, scholar, survey, templates, toolbox
+from . import agents, charts, datasource, db, docprofiles, engine, exporter, llm, orchestrator, packs, pipeline, scholar, survey, templates, toolbox
 from .config import CHART_DIR, DATA_DIR
 from .config import DEGREE_PROFILES, DOC_TYPES, EXPORT_DIR, WEB_DIR, load_config, llm_ready, save_config
 from .docs_io import read_any, summarize_for_prompt
@@ -551,6 +551,7 @@ async def api_generate_stream(pid: str, only: str = "", rewrite: int = 0):
 
     want = bool(proj.get("want_chart", 1))
     is_cs = engine.cs_paper.is_cs_topic(proj.get("title", ""), proj.get("material", ""))
+    classroom = packs.classroom_topic(proj)
 
     async def gen():
         yield _sse("start", {"total": len(targets), "llm": llm_ready()})
@@ -596,6 +597,7 @@ async def api_generate_stream(pid: str, only: str = "", rewrite: int = 0):
         code_budget = 3
         eq_keys: set[str] = set()      # 同一公式不重复插入
         code_keys: set[str] = set()    # 同一段代码不重复插入
+        arch_done = degr_done = perf_done = False
 
         for i, s in enumerate(targets):
             children = []
@@ -625,12 +627,18 @@ async def api_generate_stream(pid: str, only: str = "", rewrite: int = 0):
                 # 图：CS 类优先专用示意图，其余按数据语义匹配
                 if ("image" in want_types or not want_types) and fig_budget > 0:
                     cand_meta = None
-                    if is_cs:
+                    if is_cs and classroom:
                         h = s["heading"]
-                        if re.search(r"总体设计|架构|系统设计|模块划分", h):
+                        if not arch_done and re.search(r"总体设计|架构|系统设计|模块划分", h):
                             cand_meta = charts.arch_diagram(pid, fig_no + 1)
-                        elif re.search(r"实验|测试|鲁棒|退化", h):
+                            arch_done = bool(cand_meta)
+                        elif not degr_done and re.search(r"实验|测试|鲁棒|退化", h):
                             cand_meta = charts.degradation_diagram(pid, fig_no + 1)
+                            degr_done = bool(cand_meta)
+                    elif (is_cs and not arch_done
+                          and re.search(r"总体设计|架构|系统设计|模块划分", s["heading"])):
+                        cand_meta = charts.arch_diagram(pid, fig_no + 1, generic=True)
+                        arch_done = bool(cand_meta)
                     if not cand_meta and datasets:
                         cand = _match_dataset(datasets, s["heading"]) or datasets[fig_no % len(datasets)]
                         cand_meta = charts.render(cand, pid, fig_no + 1)
@@ -642,8 +650,10 @@ async def api_generate_stream(pid: str, only: str = "", rewrite: int = 0):
                 # 表：CS 类实验章给性能对比表骨架；其余用真实统计数据
                 if ("data" in want_types or not want_types) and tbl_budget > 0:
                     tmeta = None
-                    if is_cs and re.search(r"实验|对比|消融|性能|测试", s["heading"]):
+                    if (is_cs and classroom and not perf_done
+                            and re.search(r"实验|对比|消融|性能|测试", s["heading"])):
                         tmeta = charts.perf_table_skeleton(tbl_no + 1)
+                        perf_done = bool(tmeta)
                     elif datasets:
                         cand = datasets[tbl_no % len(datasets)]
                         tmeta = charts.table_from(cand, tbl_no + 1)
@@ -654,7 +664,7 @@ async def api_generate_stream(pid: str, only: str = "", rewrite: int = 0):
 
                 # 公式：同一公式只出现一次，全文不超过 4 个
                 if "formula" in want_types and eq_budget > 0:
-                    key = _formula_key(s["heading"])
+                    key = _formula_key(s["heading"], classroom)
                     if key not in eq_keys:
                         f = charts.pick_formula([key])
                         if f:
@@ -669,12 +679,14 @@ async def api_generate_stream(pid: str, only: str = "", rewrite: int = 0):
 
                 # 代码：同一段代码只出现一次，全文不超过 3 段
                 if "code" in want_types and code_budget > 0:
-                    key = _code_key(s["heading"])
+                    key = _code_key(s["heading"], classroom)
                     if key in code_keys:
                         # 已用过则找一段尚未使用的
-                        key = next((k for k in ("pipeline", "mca_impl", "atfl_impl",
-                                                "headpose_impl", "describe", "fe")
-                                    if k not in code_keys), "")
+                        pool = (("pipeline", "mca_impl", "atfl_impl", "headpose_impl",
+                                 "describe", "fe", "ttest", "chi2")
+                                if classroom else
+                                ("describe", "ttest", "chi2", "fe", "mediate", "robust"))
+                        key = next((k for k in pool if k not in code_keys), "")
                     if key and key not in code_keys:
                         c = charts.pick_code([key])
                         if c:
@@ -736,68 +748,12 @@ def _match_dataset(datasets, heading: str):
     return None
 
 
-def _formula_key(heading: str) -> str:
-    if re.search(r"姿态|抬头", heading):
-        return "headpose"
-    if re.search(r"表情|损失|识别模型|训练", heading):
-        return "atfl"
-    if re.search(r"注意力|MCA|A2C2f|增强", heading, re.I):
-        return "mca"
-    if re.search(r"跟踪|关联|ID", heading):
-        return "iou"
-    if re.search(r"问卷|量表|信度|Cronbach", heading, re.I):
-        return "cronbach"
-    if re.search(r"诊断|灵敏度|特异度|检出|患病", heading):
-        return "sens_spec"
-    if re.search(r"比值比|风险比|logit|odds", heading, re.I):
-        return "odds_ratio"
-    if re.search(r"种群|生态|增长模型|细菌|细胞|病毒", heading):
-        return "logistic_growth"
-    if re.search(r"生产函数|柯布", heading):
-        return "cobb_douglas"
-    if re.search(r"稀释|溶液|浓度|摩尔", heading):
-        return "dilution"
-    if re.search(r"牛顿|力学|加速度|受力", heading):
-        return "newton_second"
-    if re.search(r"均值|标准差|描述统计|离散|分布", heading):
-        return "mean_std"
-    if re.search(r"相关", heading):
-        return "corr"
-    if re.search(r"回归|效应|实证", heading):
-        return "baseline"
-    if re.search(r"中介|机制", heading):
-        return "mediation"
-    if re.search(r"双重差分|政策|did", heading, re.I):
-        return "did"
-    if re.search(r"评估|融合|指标|权重|质量", heading):
-        return "quality"
-    if re.search(r"指数|测度", heading):
-        return "index"
-    return "mean_std"
+def _formula_key(heading: str, classroom: bool = True) -> str:
+    return charts.formula_key(heading, classroom)
 
 
-def _code_key(heading: str) -> str:
-    if re.search(r"姿态|抬头", heading):
-        return "headpose_impl"
-    if re.search(r"表情|识别模型|训练", heading):
-        return "atfl_impl"
-    if re.search(r"注意力|MCA|增强", heading, re.I):
-        return "mca_impl"
-    if re.search(r"采集|预处理|数据|系统|实现|部署", heading):
-        return "pipeline"
-    if re.search(r"列联|卡方|交叉表", heading):
-        return "chi2"
-    if re.search(r"检验|显著|差异", heading):
-        return "ttest"
-    if re.search(r"描述|统计|样本|均值|相关", heading):
-        return "describe"
-    if re.search(r"中介|机制", heading):
-        return "mediate"
-    if re.search(r"稳健", heading):
-        return "robust"
-    if re.search(r"回归", heading):
-        return "fe"
-    return "describe"
+def _code_key(heading: str, classroom: bool = True) -> str:
+    return charts.code_key(heading, classroom)
 
 
 @app.post("/api/sections/{sid}/regenerate")

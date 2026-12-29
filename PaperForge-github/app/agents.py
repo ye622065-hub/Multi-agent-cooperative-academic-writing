@@ -24,7 +24,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from . import charts, cs_paper, datasource, docprofiles, llm, scholar
+from . import charts, cs_paper, datasource, docprofiles, generic_text, llm, packs, scholar
 from .config import DEGREE_PROFILES, load_config, llm_ready
 
 
@@ -250,8 +250,11 @@ class LocalExperts:
             return base
         from . import engine as _e
         prof = DEGREE_PROFILES.get(project.get("degree", "本科"), DEGREE_PROFILES["本科"])
-        base = _e.offline_outline(project.get("title", ""), project.get("degree", "本科"),
-                                  prof["sections"], project.get("material", ""), target)
+        if packs.econ_topic(project):
+            base = _e.offline_outline(project.get("title", ""), project.get("degree", "本科"),
+                                      prof["sections"], project.get("material", ""), target)
+        else:
+            base = generic_text.outline(project.get("degree", "本科"), prof["sections"], target)
         for n in base:
             n["materials"] = _e.plan_materials(n["heading"], n["level"])
             n["intent"] = ""
@@ -476,15 +479,21 @@ class Pipeline:
         return out
 
     def _local_write(self, node: dict, children: list[str], used: set[str]) -> str:
-        """无模型时的本地写作：按范式分派到对应专家库。"""
+        """无模型时的本地写作：按选题分派到对应专家库（课堂 / 经管 / 通用）。"""
         heading, need = node["heading"], node["words"]
-        if self.analysis.get("paradigm") == "engineering":
+        pack = packs.pack_of(self.p)
+        if self.analysis.get("paradigm") == "engineering" and pack == "classroom":
             return cs_paper.cs_paragraph(
                 heading, need, random.Random(hash(heading) & 0xFFFF),
                 self.datasets, used, self.refs,
                 level=node["level"], children=children or None)
-        from . import engine as _e
-        return _e.llm.offline_paragraph(
+        if pack == "econ":
+            return llm.offline_paragraph(
+                self.p.get("title", ""), heading, need, self.refs,
+                random.Random(hash(heading) & 0xFFFF), node["level"], used,
+                has_children=bool(children), children=children or None,
+                datasets=self.datasets)
+        return generic_text.paragraph(
             self.p.get("title", ""), heading, need, self.refs,
             random.Random(hash(heading) & 0xFFFF), node["level"], used,
             has_children=bool(children), children=children or None,
@@ -493,9 +502,11 @@ class Pipeline:
     # ---- 6 材料（图/表/式/码）
     def attach_materials(self, project_id: str) -> dict[str, list]:
         self._log("data", "start", "为各节挂载图表公式代码")
+        classroom = packs.classroom_topic(self.p)
         fig_no = tbl_no = eq_no = code_no = 0
         eq_keys: set[str] = set()
         code_keys: set[str] = set()
+        arch_done = degr_done = perf_done = False
         for i, s in enumerate(self.sections):
             mats: list[dict] = []
             want = s.get("materials") or []
@@ -508,10 +519,12 @@ class Pipeline:
             if "image" in want and fig_no < 5:
                 m = None
                 if self.analysis.get("paradigm") == "engineering":
-                    if re.search(r"总体设计|架构|模块划分", heading):
-                        m = charts.arch_diagram(project_id, fig_no + 1)
-                    elif re.search(r"实验|测试|鲁棒|退化", heading):
+                    if not arch_done and re.search(r"总体设计|架构|模块划分", heading):
+                        m = charts.arch_diagram(project_id, fig_no + 1, generic=not classroom)
+                        arch_done = bool(m)
+                    elif classroom and not degr_done and re.search(r"实验|测试|鲁棒|退化", heading):
                         m = charts.degradation_diagram(project_id, fig_no + 1)
+                        degr_done = bool(m)
                 if not m and self.datasets:
                     cand = _match_dataset(self.datasets, heading) or self.datasets[fig_no % len(self.datasets)]
                     m = charts.render(cand, project_id, fig_no + 1)
@@ -521,9 +534,10 @@ class Pipeline:
 
             if "data" in want and tbl_no < 4:
                 t = None
-                if (self.analysis.get("paradigm") == "engineering"
+                if (self.analysis.get("paradigm") == "engineering" and classroom and not perf_done
                         and re.search(r"实验|对比|消融|性能|测试", heading)):
                     t = charts.perf_table_skeleton(tbl_no + 1)
+                    perf_done = bool(t)
                 elif self.datasets:
                     t = charts.table_from(self.datasets[tbl_no % len(self.datasets)], tbl_no + 1)
                 if t:
@@ -531,7 +545,7 @@ class Pipeline:
                     mats.append({"kind": "data", **t})
 
             if "formula" in want and eq_no < 4:
-                key = _formula_key(heading, self.analysis)
+                key = _formula_key(heading, self.analysis, classroom)
                 if key not in eq_keys:
                     f = charts.pick_formula([key])
                     if f:
@@ -544,11 +558,13 @@ class Pipeline:
                                      "path": png})
 
             if "code" in want and code_no < 3:
-                key = _code_key(heading)
+                key = _code_key(heading, classroom)
                 if key in code_keys:
-                    key = next((k for k in ("pipeline", "mca_impl", "atfl_impl",
-                                            "headpose_impl", "describe", "fe")
-                                if k not in code_keys), "")
+                    pool = (("pipeline", "mca_impl", "atfl_impl", "headpose_impl",
+                             "describe", "fe", "ttest", "chi2")
+                            if classroom else
+                            ("describe", "ttest", "chi2", "fe", "mediate", "robust"))
+                    key = next((k for k in pool if k not in code_keys), "")
                 if key and key not in code_keys:
                     c = charts.pick_code([key])
                     if c:
@@ -637,7 +653,7 @@ class Pipeline:
             f"因此单独优化本环节的收益有限。",
             f"在「{topic}」的测试中出现的偏差，多数可追溯到输入条件的变化，"
             f"而非算法本身失效，这一点对排查线上问题尤为重要。",
-            f"围绕「{topic}」，本文保留了人工干预的接口：当自动结果与教师判断不一致时，"
+            f"围绕「{topic}」，本文保留了人工干预的接口：当自动结果与人工判断不一致时，"
             f"以人工标注为准并回流到后续训练。",
             f"从工程量看，「{topic}」的复杂度主要来自边界情况，正常样本的处理反而是最简单的部分。",
         ]
@@ -718,40 +734,12 @@ def _match_dataset(datasets, heading: str):
     return None
 
 
-def _formula_key(heading: str, analysis: dict) -> str:
-    if re.search(r"姿态|抬头", heading):
-        return "headpose"
-    if re.search(r"表情|损失|识别模型", heading):
-        return "atfl"
-    if re.search(r"注意力|MCA|增强", heading, re.I):
-        return "mca"
-    if re.search(r"跟踪|关联", heading):
-        return "iou"
-    if re.search(r"评估|融合|指标|权重|质量", heading):
-        return "quality"
-    if analysis.get("paradigm") == "engineering":
-        return "atfl"
-    if re.search(r"中介|机制", heading):
-        return "mediation"
-    if re.search(r"指数|测度", heading):
-        return "index"
-    return "baseline"
+def _formula_key(heading: str, analysis: dict, classroom: bool = True) -> str:
+    return charts.formula_key(heading, classroom)
 
 
-def _code_key(heading: str) -> str:
-    if re.search(r"姿态|抬头", heading):
-        return "headpose_impl"
-    if re.search(r"表情|识别模型", heading):
-        return "atfl_impl"
-    if re.search(r"注意力|MCA|增强", heading, re.I):
-        return "mca_impl"
-    if re.search(r"采集|预处理|数据|系统|实现|部署|架构", heading):
-        return "pipeline"
-    if re.search(r"描述|统计|样本", heading):
-        return "describe"
-    if re.search(r"中介|机制", heading):
-        return "mediate"
-    return "fe"
+def _code_key(heading: str, classroom: bool = True) -> str:
+    return charts.code_key(heading, classroom)
 
 
 def _local_review(sections: list[dict], refs: list[dict]) -> dict:
