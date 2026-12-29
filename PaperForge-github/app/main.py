@@ -296,8 +296,26 @@ def api_search(payload: dict = Body(...)):
     lang = payload.get("lang") or None
     if lang == "both":
         lang = None
-    items = scholar.search_all(q, limit=limit, lang=lang)
+
+    def _year(key):
+        try:
+            y = int(payload.get(key) or 0)
+        except Exception:
+            return None
+        return y if 1900 <= y <= 2100 else None
+
+    year_from = _year("year_from")
+    year_to = _year("year_to")
+    if year_from and year_to and year_from > year_to:
+        year_from, year_to = year_to, year_from
+    kind = (payload.get("kind") or "").strip() or None
+    if kind not in ("journal", "thesis"):
+        kind = None
+    items = scholar.search_all(q, limit=max(limit * 3, 30), lang=lang,
+                               year_from=year_from, year_to=year_to, kind=kind)
+    items = scholar.rank_by_relevance(items, q, limit)
     return ok({"query": q, "count": len(items), "items": items,
+               "year_from": year_from, "year_to": year_to, "kind": kind,
                "sources": ["OpenAlex", "Crossref"]})
 
 

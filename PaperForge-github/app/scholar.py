@@ -76,7 +76,9 @@ def _kind_from_type(t: str) -> str:
 
 
 # ------------------------------------------------------------------ OpenAlex
-def search_openalex(query: str, limit: int = 20, lang: str | None = None, year_from: int | None = None) -> list[dict]:
+def search_openalex(query: str, limit: int = 20, lang: str | None = None,
+                    year_from: int | None = None, year_to: int | None = None,
+                    kind: str | None = None) -> list[dict]:
     params = {
         "search": query,
         "per-page": min(max(limit, 1), 50),
@@ -90,6 +92,10 @@ def search_openalex(query: str, limit: int = 20, lang: str | None = None, year_f
         filters.append("language:en")
     if year_from:
         filters.append(f"from_publication_date:{year_from}-01-01")
+    if year_to:
+        filters.append(f"to_publication_date:{year_to}-12-31")
+    if kind == "thesis":
+        filters.append("type:dissertation")
     if filters:
         params["filter"] = ",".join(filters)
     try:
@@ -125,13 +131,26 @@ def search_openalex(query: str, limit: int = 20, lang: str | None = None, year_f
 
 
 # ------------------------------------------------------------------ Crossref
-def search_crossref(query: str, limit: int = 20, lang: str | None = None) -> list[dict]:
+def search_crossref(query: str, limit: int = 20, lang: str | None = None,
+                    year_from: int | None = None, year_to: int | None = None,
+                    kind: str | None = None) -> list[dict]:
     params = {
         "query.bibliographic": query,
         "rows": min(max(limit, 1), 50),
         "select": "DOI,title,author,container-title,issued,abstract,type,language",
         "mailto": _mailto(),
     }
+    cf = []
+    if year_from:
+        cf.append(f"from-pub-date:{year_from}-01-01")
+    if year_to:
+        cf.append(f"until-pub-date:{year_to}-12-31")
+    if kind == "thesis":
+        cf.append("type:dissertation")
+    elif kind == "journal":
+        cf.append("type:journal-article")
+    if cf:
+        params["filter"] = ",".join(cf)
     try:
         with _client() as c:
             r = c.get("https://api.crossref.org/works", params=params)
@@ -177,13 +196,16 @@ def search_crossref(query: str, limit: int = 20, lang: str | None = None) -> lis
 
 
 # ------------------------------------------------------------------ Semantic Scholar (可选)
-def search_semantic(query: str, limit: int = 20, api_key: str = "") -> list[dict]:
+def search_semantic(query: str, limit: int = 20, api_key: str = "",
+                    year_from: int | None = None, year_to: int | None = None) -> list[dict]:
     headers = {"x-api-key": api_key} if api_key else {}
     params = {
         "query": query,
         "limit": min(max(limit, 1), 50),
         "fields": "title,authors,year,venue,externalIds,abstract,citationCount",
     }
+    if year_from or year_to:
+        params["year"] = f"{year_from or 1900}-{year_to or 2100}"
     try:
         with _client() as c:
             r = c.get("https://api.semanticscholar.org/graph/v1/paper/search", params=params, headers=headers)
@@ -232,24 +254,55 @@ def _dedup(refs: list[dict]) -> list[dict]:
     return out
 
 
-def search_all(query: str, limit: int = 30, lang: str | None = None) -> list[dict]:
+def search_all(query: str, limit: int = 30, lang: str | None = None,
+               year_from: int | None = None, year_to: int | None = None,
+               kind: str | None = None) -> list[dict]:
     cfg = load_config()
     srcs = cfg.get("sources_enabled", {})
 
     def _oa():
-        return search_openalex(query, limit, lang=lang) if srcs.get("openalex", True) else []
+        return (search_openalex(query, limit, lang=lang, year_from=year_from,
+                                year_to=year_to, kind=kind)
+                if srcs.get("openalex", True) else [])
 
     def _cr():
-        return search_crossref(query, limit, lang=lang) if srcs.get("crossref", True) else []
+        return (search_crossref(query, limit, lang=lang, year_from=year_from,
+                                year_to=year_to, kind=kind)
+                if srcs.get("crossref", True) else [])
 
     res: list[dict] = []
     res += _with_retry(_oa)
     if len(res) < limit:
         res += _with_retry(_cr)
     if len(res) < limit // 2 and srcs.get("semantic"):
-        res += _with_retry(lambda: search_semantic(query, limit, cfg.get("semantic_api_key", "")))
+        res += _with_retry(lambda: search_semantic(query, limit, cfg.get("semantic_api_key", ""),
+                                                   year_from=year_from, year_to=year_to))
 
     res = _dedup(res)
+
+    # 年份 / 类型后过滤（各数据源口径不一，统一在这里收口）
+    def _yr(r):
+        try:
+            return int(str(r.get("year") or "0")[:4])
+        except Exception:
+            return 0
+
+    if kind in ("thesis", "journal") or year_from or year_to:
+        kept = []
+        for r in res:
+            if kind == "thesis" and r.get("kind") != "学位论文":
+                continue
+            if kind == "journal" and r.get("kind") != "学术期刊":
+                continue
+            y = _yr(r)
+            if (year_from or year_to) and not y:
+                continue
+            if year_from and y < year_from:
+                continue
+            if year_to and y > year_to:
+                continue
+            kept.append(r)
+        res = kept
 
     def score(r):
         s = 0
@@ -472,6 +525,29 @@ def search_topic(title: str, material: str = "", limit: int = 24,
     for r in kept:
         r.pop("_rel", None)
     return kept[:limit], queries
+
+
+def rank_by_relevance(items: list[dict], query: str, limit: int = 20) -> list[dict]:
+    """自由检索的相关性重排：标题命中 > 摘要命中，其次看年份与引用量。"""
+    terms = _topic_terms(query, "", 8)
+    if not terms:
+        return items[:limit]
+
+    def _yr(r):
+        try:
+            return int(str(r.get("year") or "0")[:4])
+        except Exception:
+            return 0
+
+    for it in items:
+        it["_rel"] = round(_relevance(it, terms), 3)
+    items.sort(key=lambda r: (-r.get("_rel", 0.0), -_yr(r), -(r.get("cites") or 0)))
+    kept = [r for r in items if r.get("_rel", 0.0) > 0]
+    if len(kept) < max(3, limit // 3):
+        kept = items
+    for r in kept:
+        r.pop("_rel", None)
+    return kept[:limit]
 
 
 # ------------------------------------------------------------------ GB/T 7714
