@@ -221,9 +221,18 @@ async function runSearch(first = false) {
   const q = $('#qRef').value.trim() || S.project?.title || '';
   if (!q) return;
   const lang = segVal('#segRefLang') || 'en';
+  const yfEl = $('#qYearFrom');
+  const ytEl = $('#qYearTo');
+  const kdEl = $('#selKind');
+  const yf = yfEl ? parseInt(yfEl.value, 10) || 0 : 0;
+  const yt = ytEl ? parseInt(ytEl.value, 10) || 0 : 0;
+  const body = { query: q, limit: 20, lang };
+  if (yf) body.year_from = yf;
+  if (yt) body.year_to = yt;
+  if (kdEl && kdEl.value) body.kind = kdEl.value;
   $('#refResults').innerHTML = '<div class="empty">检索中…</div>';
   try {
-    const d = await api('/api/search', { method: 'POST', body: { query: q, limit: 20, lang } });
+    const d = await api('/api/search', { method: 'POST', body });
     S.searchResults = d.items || [];
     $('#recCount').textContent = `共 ${d.count} 篇 · 可滚动`;
     renderResults();
