@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS references_ (
     selected INTEGER DEFAULT 1,
     origin TEXT DEFAULT 'search',
     raw TEXT DEFAULT '{}',
+    sort_key INTEGER,
     created_at REAL
 );
 CREATE INDEX IF NOT EXISTS idx_ref_project ON references_(project_id);
@@ -115,6 +116,9 @@ def init_db() -> None:
         cols = {r[1] for r in c.execute("PRAGMA table_info(sections)").fetchall()}
         if "materials" not in cols:
             c.execute("ALTER TABLE sections ADD COLUMN materials TEXT DEFAULT '[]'")
+        rcols = {r[1] for r in c.execute("PRAGMA table_info(references_)").fetchall()}
+        if "sort_key" not in rcols:
+            c.execute("ALTER TABLE references_ ADD COLUMN sort_key INTEGER")
 
 
 def uid() -> str:
