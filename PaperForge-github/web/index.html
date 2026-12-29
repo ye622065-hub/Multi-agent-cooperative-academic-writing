@@ -212,6 +212,13 @@
             <button data-v="en" class="on">English</button>
             <button data-v="both">全部</button>
           </div>
+          <select id="selKind" class="input" style="flex:0 0 118px;width:118px" title="文献类型">
+            <option value="">全部类型</option>
+            <option value="journal">期刊论文</option>
+            <option value="thesis">学位论文</option>
+          </select>
+          <input id="qYearFrom" class="input" type="number" min="1900" max="2100" placeholder="起始年" style="flex:0 0 96px;width:96px" />
+          <input id="qYearTo" class="input" type="number" min="1900" max="2100" placeholder="截止年" style="flex:0 0 96px;width:96px" />
           <button class="btn primary" id="btnSearchRef">🔍 搜索</button>
         </div>
         <div id="refResults" class="ref-list"></div>
@@ -570,6 +577,6 @@
 </div>
 
 <div class="toast" id="toast"></div>
-<script src="/js/app.js?v=20261227e"></script>
+<script src="/js/app.js?v=20261229a"></script>
 </body>
 </html>
